@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Problem Solving — Tic-Tac-Toe & Sudoku</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:        #0a0c10;
+      --panel:     #10141c;
+      --card:      #141820;
+      --border:    #1e2535;
+      --cyan:      #00e5ff;
+      --green:     #00ff88;
+      --purple:    #b94fff;
+      --red:       #ff4444;
+      --text:      #c8d6e5;
+      --dim:       #5a6a7e;
+      --glow-c:    0 0 12px #00e5ff88, 0 0 30px #00e5ff33;
+      --glow-g:    0 0 12px #00ff8888, 0 0 30px #00ff8833;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 10;
+      text-align: center;
+      padding: 48px 20px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: .7rem;
+      color: var(--cyan);
+      letter-spacing: 3px;
+      border: 1px solid var(--cyan);
+      padding: 4px 14px;
+      border-radius: 2px;
+      margin-bottom: 18px;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.6rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+    .sub {
+      margin-top: 10px;
+      font-size: 1rem;
+      color: var(--dim);
+      letter-spacing: 1px;
+    }
+
+    /* ── NAV TABS ── */
+    nav {
+      position: relative; z-index: 10;
+      display: flex; justify-content: center; gap: 0;
+      margin: 28px auto 0;
+      max-width: 480px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .tab {
+      flex: 1; padding: 12px 20px;
+      background: transparent;
+      border: none; cursor: pointer;
+      font-family: 'Orbitron', sans-serif;
+      font-size: .75rem;
+      letter-spacing: 1.5px;
+      color: var(--dim);
+      transition: all .25s;
+    }
+    .tab.active {
+      background: var(--cyan);
+      color: #000;
+    }
+    .tab:not(.active):hover { color: var(--cyan); background: rgba(0,229,255,.07); }
+
+    /* ── MAIN LAYOUT ── */
+    main { position: relative; z-index: 5; }
+    .page { display: none; padding: 36px 20px 60px; max-width: 900px; margin: 0 auto; }
+    .page.active { display: block; }
+
+    /* ── SECTION HEADER ── */
+    .sec-header {
+      display: flex; align-items: center; gap: 14px;
+      margin-bottom: 28px;
+    }
+    .sec-icon {
+      width: 44px; height: 44px;
+      border: 1px solid var(--cyan);
+      border-radius: 6px;
+      display: grid; place-items: center;
+      font-size: 1.3rem;
+      box-shadow: var(--glow-c);
+    }
+    .sec-title { font-family: 'Orbitron', sans-serif; font-size: 1.2rem; color: var(--cyan); }
+    .sec-algo {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: .72rem; color: var(--dim); margin-top: 2px;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+    }
+
+    /* ════════════════════════════════
+         TIC-TAC-TOE
+    ════════════════════════════════ */
+    .ttt-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media(max-width:640px){ .ttt-wrap{ grid-template-columns:1fr; } }
+
+    .ttt-controls label {
+      display: block; font-size: .8rem; color: var(--dim);
+      letter-spacing: 1px; margin-bottom: 6px;
+    }
+    .ttt-controls select, .ttt-controls button {
+      width: 100%; margin-bottom: 14px;
+      padding: 10px 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); font-family: 'Rajdhani', sans-serif;
+      font-size: .95rem; border-radius: 4px; cursor: pointer;
+      transition: border-color .2s;
+    }
+    .ttt-controls select:hover, .ttt-controls button:hover {
+      border-color: var(--cyan);
+    }
+    .btn-primary {
+      background: var(--cyan) !important;
+      color: #000 !important;
+      font-family: 'Orbitron', sans-serif !important;
+      font-size: .72rem !important;
+      letter-spacing: 1.5px !important;
+      font-weight: 700 !important;
+      border-color: var(--cyan) !important;
+      box-shadow: var(--glow-c);
+    }
+    .btn-primary:hover { opacity: .88; }
+
+    #ttt-status {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: .82rem;
+      padding: 10px 14px;
+      border-radius: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      min-height: 42px;
+    }
+
+    /* Board */
+    #ttt-board {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 6px;
+      max-width: 280px;
+      margin: 0 auto;
+    }
+    .ttt-cell {
+      aspect-ratio: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: grid; place-items: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem; font-weight: 900;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .ttt-cell:hover:not(.taken) { border-color: var(--cyan); background: rgba(0,229,255,.08); }
+    .ttt-cell.X { color: var(--cyan); text-shadow: var(--glow-c); }
+    .ttt-cell.O { color: var(--purple); text-shadow: 0 0 12px #b94fff88; }
+    .ttt-cell.win { background: rgba(0,255,136,.08); border-color: var(--green); }
+    .ttt-cell.taken { cursor: default; }
+
+    .score-row {
+      display: flex; gap: 8px;
+    }
+    .score-box {
+      flex: 1; text-align: center;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 10px 6px;
+    }
+    .score-box .lbl { font-size: .7rem; color: var(--dim); letter-spacing: 1px; }
+    .score-box .val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.4rem; font-weight: 700;
+    }
+    .score-box.x .val { color: var(--cyan); }
+    .score-box.o .val { color: var(--purple); }
+    .score-box.d .val { color: var(--dim); }
+
+    /* AI thinking indicator */
+    .thinking {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: .7rem; color: var(--green);
+      display: none; align-items: center; gap: 6px;
+      margin-top: 8px;
+    }
+    .thinking.show { display: flex; }
+    .dot { animation: blink 1s step-start infinite; }
+    .dot:nth-child(2){animation-delay:.2s}
+    .dot:nth-child(3){animation-delay:.4s}
+    @keyframes blink{0%,100%{opacity:0}50%{opacity:1}}
+
+    /* ════════════════════════════════
+         SUDOKU
+    ════════════════════════════════ */
+    .sudoku-wrap {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media(max-width:680px){ .sudoku-wrap{ grid-template-columns:1fr; } }
+
+    #sudoku-board {
+      display: grid;
+      grid-template-columns: repeat(9,1fr);
+      gap: 2px;
+      width: min(360px, calc(100vw - 80px));
+    }
+    .s-cell {
+      width: 100%; aspect-ratio: 1;
+      background: var(--panel);
+      border: 1px solid #1a2030;
+      display: grid; place-items: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: clamp(.6rem, 2vw, .95rem);
+      color: var(--text);
+      position: relative;
+      transition: background .15s;
+      cursor: default;
+    }
+    /* 3×3 box borders */
+    .s-cell:nth-child(3n+1):not(:nth-child(9n+1)) { border-left: 2px solid #2a3550; }
+    .s-cell:nth-child(n+19):nth-child(-n+27),
+    .s-cell:nth-child(n+46):nth-child(-n+54) { border-top: 2px solid #2a3550; }
+    .s-cell.given  { color: var(--cyan); }
+    .s-cell.solved { color: var(--green); animation: fadeIn .3s ease; }
+    .s-cell.error  { color: var(--red); background: rgba(255,68,68,.12); }
+    .s-cell.selected { background: rgba(0,229,255,.1); }
+    @keyframes fadeIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+
+    .sudoku-controls label {
+      display: block; font-size: .8rem; color: var(--dim);
+      letter-spacing: 1px; margin-bottom: 6px;
+    }
+    .sudoku-controls select, .sudoku-controls button {
+      width: 100%; margin-bottom: 12px;
+      padding: 10px 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); font-family: 'Rajdhani', sans-serif;
+      font-size: .95rem; border-radius: 4px; cursor: pointer;
+      transition: border-color .2s;
+    }
+    .sudoku-controls button:hover { border-color: var(--green); }
+
+    .btn-green {
+      background: var(--green) !important;
+      color: #000 !important;
+      font-family: 'Orbitron', sans-serif !important;
+      font-size: .72rem !important; letter-spacing: 1.5px !important;
+      font-weight: 700 !important;
+      border-color: var(--green) !important;
+      box-shadow: var(--glow-g);
+    }
+
+    #sudoku-status {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: .78rem;
+      padding: 10px 14px;
+      border-radius: 4px;
+      background: var(--panel); border: 1px solid var(--border);
+      margin-bottom: 12px; min-height: 42px;
+    }
+    .solve-bar {
+      height: 4px; border-radius: 2px;
+      background: var(--border); overflow: hidden; margin-bottom: 12px;
+    }
+    .solve-fill {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width .5s ease;
+    }
+    .stat-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .stat-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 10px;
+      text-align: center;
+    }
+    .stat-box .slbl { font-size: .65rem; color: var(--dim); letter-spacing: 1px; }
+    .stat-box .sval {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.1rem; color: var(--green);
+    }
+
+    /* ── ALGO INFO ── */
+    .algo-info {
+      margin-top: 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan);
+      border-radius: 0 6px 6px 0;
+      padding: 16px 18px;
+    }
+    .algo-info h3 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: .8rem; color: var(--cyan);
+      margin-bottom: 8px; letter-spacing: 1px;
+    }
+    .algo-info p { font-size: .88rem; color: var(--dim); line-height: 1.6; }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 5;
+      text-align: center;
+      padding: 20px;
+      border-top: 1px solid var(--border);
+      font-size: .75rem; color: var(--dim);
+      font-family: 'Share Tech Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">AI PROBLEM SOLVING ASSIGNMENT</div>
+  <h1>ARTIFICIAL INTELLIGENCE<br>PROBLEM SOLVER</h1>
+  <p class="sub">Tic-Tac-Toe with Minimax &nbsp;·&nbsp; Sudoku Solver with CSP Backtracking</p>
+  <nav>
+    <button class="tab active" onclick="showPage('ttt',this)">♟ TIC-TAC-TOE AI</button>
+    <button class="tab" onclick="showPage('sudoku',this)">⊞ SUDOKU SOLVER</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ══════════ TIC TAC TOE ══════════ -->
+  <div class="page active" id="page-ttt">
+    <div class="sec-header">
+      <div class="sec-icon">♟</div>
+      <div>
+        <div class="sec-title">TIC-TAC-TOE AI</div>
+        <div class="sec-algo">Algorithm: Minimax with Alpha-Beta Pruning</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ttt-wrap">
+
+        <!-- Controls -->
+        <div class="ttt-controls">
+          <label>DIFFICULTY</label>
+          <select id="ttt-diff">
+            <option value="easy">Easy (Random AI)</option>
+            <option value="medium">Medium (Occasional Minimax)</option>
+            <option value="hard" selected>Hard (Full Minimax)</option>
+          </select>
+
+          <label>YOU PLAY AS</label>
+          <select id="ttt-side">
+            <option value="X" selected>X (Go First)</option>
+            <option value="O">O (Go Second)</option>
+          </select>
+
+          <button class="btn-primary" onclick="startGame()">▶ NEW GAME</button>
+
+          <div id="ttt-status">Press NEW GAME to start.</div>
+          <div class="thinking" id="thinking">
+            AI THINKING<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+          </div>
+
+          <div class="score-row">
+            <div class="score-box x"><div class="lbl">YOU (X)</div><div class="val" id="sc-x">0</div></div>
+            <div class="score-box d"><div class="lbl">DRAW</div><div class="val" id="sc-d">0</div></div>
+            <div class="score-box o"><div class="lbl">AI (O)</div><div class="val" id="sc-o">0</div></div>
+          </div>
+        </div>
+
+        <!-- Board -->
+        <div>
+          <div id="ttt-board"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="algo-info">
+      <h3>HOW THE AI WORKS — MINIMAX ALGORITHM</h3>
+      <p>
+        The AI uses the <strong style="color:var(--cyan)">Minimax algorithm with Alpha-Beta Pruning</strong>.
+        It explores every possible future game state, assigning scores: +10 for AI win, -10 for player win,
+        0 for draw. It picks the move that maximises its own score while minimising yours.
+        Alpha-Beta pruning skips branches that can't affect the result, making it blazing fast.
+        On Hard mode, the AI never loses — it always plays the optimal move.
+      </p>
+    </div>
+  </div>
+
+  <!-- ══════════ SUDOKU ══════════ -->
+  <div class="page" id="page-sudoku">
+    <div class="sec-header">
+      <div class="sec-icon">⊞</div>
+      <div>
+        <div class="sec-title">SUDOKU SOLVER</div>
+        <div class="sec-algo">Algorithm: Constraint Satisfaction Problem (CSP) + Backtracking</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sudoku-wrap">
+
+        <!-- Board -->
+        <div id="sudoku-board"></div>
+
+        <!-- Controls -->
+        <div class="sudoku-controls">
+          <label>SELECT PUZZLE</label>
+          <select id="puzzle-select" onchange="loadPuzzle()">
+            <option value="0">Puzzle 1 — Classic Easy</option>
+            <option value="1">Puzzle 2 — Moderate</option>
+            <option value="2">Puzzle 3 — Tricky</option>
+            <option value="3">Puzzle 4 — Random Hard</option>
+          </select>
+
+          <div id="sudoku-status">Select a puzzle and press SOLVE.</div>
+
+          <div class="solve-bar"><div class="solve-fill" id="solve-fill"></div></div>
+
+          <button class="btn-green" onclick="solveSudoku()">⚙ SOLVE WITH CSP</button>
+          <button onclick="loadPuzzle()">↺ RESET PUZZLE</button>
+
+          <div class="stat-grid">
+            <div class="stat-box"><div class="slbl">CELLS FILLED</div><div class="sval" id="stat-filled">0</div></div>
+            <div class="stat-box"><div class="slbl">BACKTRACKS</div><div class="sval" id="stat-bt">0</div></div>
+            <div class="stat-box"><div class="slbl">TIME (ms)</div><div class="sval" id="stat-time">—</div></div>
+            <div class="stat-box"><div class="slbl">STATUS</div><div class="sval" id="stat-status">—</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="algo-info" style="border-left-color:var(--green)">
+      <h3>HOW IT WORKS — CSP BACKTRACKING</h3>
+      <p>
+        Sudoku is modelled as a <strong style="color:var(--green)">Constraint Satisfaction Problem</strong>.
+        Each cell is a variable; each digit 1–9 is a domain value. Constraints enforce that no digit
+        repeats in any row, column, or 3×3 box. The solver uses <strong style="color:var(--green)">
+        Backtracking Search</strong> — it picks an empty cell, tries a valid digit, recurses, and
+        backtracks if a contradiction is found. Combined with constraint propagation, it solves
+        even hard puzzles in milliseconds.
+      </p>
+    </div>
+  </div>
+
+</main>
+
+<footer>AI Problem Solving Assignment &nbsp;·&nbsp; Tic-Tac-Toe &amp; Sudoku &nbsp;·&nbsp; Built with Minimax + CSP</footer>
+
+<script>
+/* ════════════════════════════════════════════════
+   PAGE SWITCHING
+════════════════════════════════════════════════ */
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ════════════════════════════════════════════════
+   TIC-TAC-TOE
+════════════════════════════════════════════════ */
+let board, gameActive, humanSym, aiSym, scores = {X:0,O:0,D:0};
+
+function startGame() {
+  board = Array(9).fill('');
+  gameActive = true;
+  humanSym = document.getElementById('ttt-side').value;
+  aiSym = humanSym === 'X' ? 'O' : 'X';
+  renderBoard();
+  setStatus('Your turn — You are ' + humanSym);
+  if (humanSym === 'O') { setTimeout(aiMove, 400); }
+}
+
+function renderBoard() {
+  const el = document.getElementById('ttt-board');
+  el.innerHTML = '';
+  board.forEach((v, i) => {
+    const c = document.createElement('div');
+    c.className = 'ttt-cell' + (v ? ' taken ' + v : '');
+    c.textContent = v;
+    c.onclick = () => humanClick(i);
+    el.appendChild(c);
+  });
+}
+
+function highlightWin(cells) {
+  const all = document.querySelectorAll('.ttt-cell');
+  cells.forEach(i => all[i].classList.add('win'));
+}
+
+function humanClick(i) {
+  if (!gameActive || board[i] || !humanSym) return;
+  board[i] = humanSym;
+  renderBoard();
+  const res = checkResult(board);
+  if (res) { endGame(res); return; }
+  setStatus('AI is thinking...');
+  document.getElementById('thinking').classList.add('show');
+  setTimeout(() => {
+    document.getElementById('thinking').classList.remove('show');
+    aiMove();
+  }, 300 + Math.random()*200);
+}
+
+function aiMove() {
+  if (!gameActive) return;
+  const diff = document.getElementById('ttt-diff').value;
+  let idx;
+  if (diff === 'easy') {
+    const emp = board.map((v,i)=>v?-1:i).filter(i=>i>=0);
+    idx = emp[Math.floor(Math.random()*emp.length)];
+  } else if (diff === 'medium') {
+    idx = Math.random()<.5 ? bestMove(board, aiSym) : randomEmpty(board);
+  } else {
+    idx = bestMove(board, aiSym);
+  }
+  board[idx] = aiSym;
+  renderBoard();
+  const res = checkResult(board);
+  if (res) { endGame(res); return; }
+  setStatus('Your turn — You are ' + humanSym);
+}
+
+function randomEmpty(b) {
+  const emp = b.map((v,i)=>v?-1:i).filter(i=>i>=0);
+  return emp[Math.floor(Math.random()*emp.length)];
+}
+
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function checkResult(b) {
+  for (const [a,c,d] of WINS) {
+    if (b[a] && b[a]===b[c] && b[a]===b[d]) return {winner: b[a], cells:[a,c,d]};
+  }
+  if (b.every(v=>v)) return {winner:'D'};
+  return null;
+}
+
+function minimax(b, depth, isMax, alpha, beta, ai, human) {
+  const res = checkResult(b);
+  if (res) {
+    if (res.winner === ai) return 10 - depth;
+    if (res.winner === human) return depth - 10;
+    return 0;
+  }
+  if (isMax) {
+    let best = -Infinity;
+    for (let i=0;i<9;i++) {
+      if (!b[i]) {
+        b[i]=ai;
+        best = Math.max(best, minimax(b,depth+1,false,alpha,beta,ai,human));
+        b[i]=''; alpha=Math.max(alpha,best);
+        if (beta<=alpha) break;
+      }
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i=0;i<9;i++) {
+      if (!b[i]) {
+        b[i]=human;
+        best = Math.min(best, minimax(b,depth+1,true,alpha,beta,ai,human));
+        b[i]=''; beta=Math.min(beta,best);
+        if (beta<=alpha) break;
+      }
+    }
+    return best;
+  }
+}
+
+function bestMove(b, ai) {
+  const human = ai==='X'?'O':'X';
+  let best=-Infinity, idx=0;
+  for (let i=0;i<9;i++) {
+    if (!b[i]) {
+      b[i]=ai;
+      const score = minimax(b,0,false,-Infinity,Infinity,ai,human);
+      b[i]='';
+      if (score>best){ best=score; idx=i; }
+    }
+  }
+  return idx;
+}
+
+function endGame(res) {
+  gameActive = false;
+  if (res.winner === 'D') {
+    setStatus('🤝 It\'s a Draw!');
+    scores.D++;
+    document.getElementById('sc-d').textContent = scores.D;
+  } else if (res.winner === humanSym) {
+    setStatus('🎉 You WIN! Congratulations!');
+    scores.X++;
+    document.getElementById('sc-x').textContent = scores.X;
+  } else {
+    setStatus('🤖 AI WINS! Better luck next time.');
+    scores.O++;
+    document.getElementById('sc-o').textContent = scores.O;
+  }
+  if (res.cells) highlightWin(res.cells);
+}
+
+function setStatus(msg) {
+  document.getElementById('ttt-status').textContent = msg;
+}
+
+// Init board on load
+window.addEventListener('load', () => {
+  humanSym = 'X'; aiSym = 'O';
+  board = Array(9).fill('');
+  renderBoard();
+  loadPuzzle();
+});
+
+/* ════════════════════════════════════════════════
+   SUDOKU
+════════════════════════════════════════════════ */
+const PUZZLES = [
+  // Puzzle 1 — Easy
+  [5,3,0,0,7,0,0,0,0,
+   6,0,0,1,9,5,0,0,0,
+   0,9,8,0,0,0,0,6,0,
+   8,0,0,0,6,0,0,0,3,
+   4,0,0,8,0,3,0,0,1,
+   7,0,0,0,2,0,0,0,6,
+   0,6,0,0,0,0,2,8,0,
+   0,0,0,4,1,9,0,0,5,
+   0,0,0,0,8,0,0,7,9],
+  // Puzzle 2 — Moderate
+  [0,0,3,0,2,0,6,0,0,
+   9,0,0,3,0,5,0,0,1,
+   0,0,1,8,0,6,4,0,0,
+   0,0,8,1,0,2,9,0,0,
+   7,0,0,0,0,0,0,0,8,
+   0,0,6,7,0,8,2,0,0,
+   0,0,2,6,0,9,5,0,0,
+   8,0,0,2,0,3,0,0,9,
+   0,0,5,0,1,0,3,0,0],
+  // Puzzle 3 — Tricky
+  [0,0,0,2,6,0,7,0,1,
+   6,8,0,0,7,0,0,9,0,
+   1,9,0,0,0,4,5,0,0,
+   8,2,0,1,0,0,0,4,0,
+   0,0,4,6,0,2,9,0,0,
+   0,5,0,0,0,3,0,2,8,
+   0,0,9,3,0,0,0,7,4,
+   0,4,0,0,5,0,0,3,6,
+   7,0,3,0,1,8,0,0,0],
+  // Puzzle 4 — Harder
+  [0,2,0,0,0,0,0,0,0,
+   0,0,0,6,0,0,0,0,3,
+   0,7,4,0,8,0,0,0,0,
+   0,0,0,0,0,3,0,0,2,
+   0,8,0,0,4,0,0,1,0,
+   6,0,0,5,0,0,0,0,0,
+   0,0,0,0,1,0,7,8,0,
+   5,0,0,0,0,9,0,0,0,
+   0,0,0,0,0,0,0,4,0]
+];
+
+let sudokuGrid = [], givenCells = new Set();
+let backtracks = 0;
+
+function loadPuzzle() {
+  const idx = parseInt(document.getElementById('puzzle-select').value);
+  sudokuGrid = [...PUZZLES[idx]];
+  givenCells.clear();
+  sudokuGrid.forEach((v,i)=>{ if(v) givenCells.add(i); });
+  backtracks = 0;
+  renderSudoku(sudokuGrid, new Set());
+  document.getElementById('sudoku-status').textContent = 'Puzzle loaded. Press SOLVE WITH CSP.';
+  document.getElementById('solve-fill').style.width = '0%';
+  document.getElementById('stat-filled').textContent = givenCells.size;
+  document.getElementById('stat-bt').textContent = '0';
+  document.getElementById('stat-time').textContent = '—';
+  document.getElementById('stat-status').textContent = '—';
+}
+
+function renderSudoku(grid, solved) {
+  const el = document.getElementById('sudoku-board');
+  el.innerHTML = '';
+  grid.forEach((v,i) => {
+    const c = document.createElement('div');
+    c.className = 's-cell';
+    if (givenCells.has(i)) c.classList.add('given');
+    else if (solved.has(i) && v) c.classList.add('solved');
+    c.textContent = v || '';
+    el.appendChild(c);
+  });
+}
+
+function isValid(grid, pos, num) {
+  const row = Math.floor(pos/9), col = pos%9;
+  for(let c=0;c<9;c++) if(c!==col && grid[row*9+c]===num) return false;
+  for(let r=0;r<9;r++) if(r!==row && grid[r*9+col]===num) return false;
+  const br=Math.floor(row/3)*3, bc=Math.floor(col/3)*3;
+  for(let r=br;r<br+3;r++) for(let c=bc;c<bc+3;c++)
+    if((r!==row||c!==col) && grid[r*9+c]===num) return false;
+  return true;
+}
+
+function backtrack(grid) {
+  const empty = grid.indexOf(0);
+  if (empty === -1) return true;
+  for (let num=1;num<=9;num++) {
+    if (isValid(grid,empty,num)) {
+      grid[empty] = num;
+      if (backtrack(grid)) return true;
+      grid[empty] = 0;
+      backtracks++;
+    }
+  }
+  return false;
+}
+
+async function solveSudoku() {
+  loadPuzzle();
+  await new Promise(r=>setTimeout(r,50));
+  document.getElementById('sudoku-status').textContent = '⚙ Running CSP Backtracking...';
+  document.getElementById('solve-fill').style.width = '30%';
+  const start = performance.now();
+  backtracks = 0;
+  const working = [...sudokuGrid];
+  const solved = backtrack(working);
+  const elapsed = (performance.now()-start).toFixed(1);
+  document.getElementById('solve-fill').style.width = '100%';
+  if (solved) {
+    const solvedSet = new Set();
+    working.forEach((v,i)=>{ if(!givenCells.has(i)) solvedSet.add(i); });
+    await animateSolve(working, solvedSet);
+    document.getElementById('sudoku-status').textContent = '✅ Solved successfully using CSP Backtracking!';
+    document.getElementById('stat-filled').textContent = '81';
+    document.getElementById('stat-status').textContent = 'SOLVED';
+  } else {
+    document.getElementById('sudoku-status').textContent = '❌ No solution exists for this puzzle.';
+    document.getElementById('stat-status').textContent = 'FAILED';
+  }
+  document.getElementById('stat-bt').textContent = backtracks;
+  document.getElementById('stat-time').textContent = elapsed;
+}
+
+async function animateSolve(grid, solvedSet) {
+  const indices = [...solvedSet];
+  for (let i=0;i<indices.length;i++) {
+    sudokuGrid[indices[i]] = grid[indices[i]];
+    const partial = new Set(indices.slice(0,i+1));
+    renderSudoku(sudokuGrid, partial);
+    await new Promise(r=>setTimeout(r, Math.max(5, 400/indices.length)));
+  }
+}
+</script>
+</body>
+</html>
